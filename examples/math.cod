@@ -1,0 +1,4 @@
+~~ precedence test
+bubble 1 + 2 * 3
+bubble (1 + 2) * 3, -4
+bubble [1, 2, 3][0] and not dead
