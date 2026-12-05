@@ -20,6 +20,10 @@ def main():
             from .ast_nodes import dump
             from .parser import parse
             print(dump(parse(source)))
+
+        elif command == "run":
+            from .interpreter import run_source
+            run_source(source)
             
         else:
             print("codfish is alive:", sys.argv[1:])
