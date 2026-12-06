@@ -25,10 +25,39 @@ def show(v):
         return "[" + ", ".join(show(x) if not isinstance(x, str) else f'"{x}"' for x in v) + "]"
     return str(v)
 
+class Habitat:
+    def __init__(self, parent=None, name="pond"):
+        self.fish = {}
+        self.parent = parent
+        self.name = name
+
+    def lookup(self,name):
+        h = self
+        while h:
+            if name in h.fish:
+                return h
+            h = h.parent
+        return None
+
+    def get(self, name):
+        h = self.lookup(name)
+        return h.fish[name] if h else None
+
+    def root(self):
+        h = self
+        while h.parent:
+            h = h.parent
+        return h
+
 class Interpreter:
     def __init__(self, on_print=print):
         self.on_print = on_print
-        self.env = {}   #fish on here
+        self.ocean = Habitat(name="ocean")
+        self.env = self.ocean
+        self.eaten = {}   #name for predator
+        self.on_assign = lambda name, value: None
+        self.on_eat = lambda predator, prey: None
+        self.on_release = lambda name, where: None
 
     def fail(self, node, message):
         raise CodfishRuntimeError(message, node.line, node.col)
@@ -44,9 +73,93 @@ class Interpreter:
                 self.on_print(" ".join(show(self.evaluate(v)) for v in stmt.values))
             case ast.ExprStmt():
                 self.evaluate(stmt.expr)
+            case ast.FishDecl():
+                value = self.evaluate(stmt.value)
+                self.env.fish[stmt.name] = value
+                self.eaten.pop(stmt.name, None)
+                self.on_assign(stmt.name, value)
+            case ast.SchoolDecl():
+                value = self.evaluate(stmt.value)
+                if not isinstance(value, list):
+                    self.fail(stmt, f'"{stmt.name}" is a school, so it needs a [list]')
+                self.env.fish[stmt.name] = value
+                self.on_assign(stmt.name, value)
+            case ast.Assign():
+                self.assign(stmt)
+            case ast.Grow():
+                self.grow(stmt)
+            case ast.Eat():
+                self.eat(stmt)
+            case ast.Release():
+                self.release(stmt)
+            case ast.Pond():
+                outer = self.env
+                self.env = Habitat(outer)
+                try:
+                    for s in stmt.body:
+                        self.execute(s)
+                finally:
+                    self.env = outer
             case _:
                 self.fail(stmt, f"I don't know how to swim through {type(stmt).__name__} yet")
 
+    def number_of(self, node, name):
+        h = self.env.lookup(name)
+        if not h:
+            self.fail(node, f'no fish named "{name}" in this habitat')
+        return h, h.fish[name]
+
+    def assign(self, stmt):
+        value = self.evaluate(stmt.value)
+        target = stmt.target
+        if isinstance(target, ast.Name):
+            h = self.env.lookup(target.name)
+            if not h:
+                self.fail(stmt,f'no fish named "{target.name}" yet. Declare it with "fish {target.name} = ..."')
+            h.fish[target.name] = value
+            self.on_assign(target.name, value)
+        else:  #schooll
+            school = self.evaluate(target.target)
+            i = self.evaluate(target.index)
+            if not isinstance(school, list):
+                self.fail(stmt, "only a school has slots")
+            if not is_number(i) or int(i) != i or not 0 <= int(i) <len(school):
+                self.fail(stmt, "that slot is outside school")
+            school[int(i)] = value
+
+    def grow(self, stmt):
+        h, current = self.number_of(stmt, stmt.name)
+        amount = 1 if stmt.amount is None else self.evaluate(stmt.amount)
+        if not is_number(current) or not is_number(amount):
+            self.fail(stmt, "only number fish can grow or shrink")
+        h.fish[stmt.name] = current + stmt.sign * amount
+        self.on_assign(stmt.name, h.fish[stmt.name])
+
+    def eat(self,stmt):
+        ph, predator = self.number_of(stmt, stmt.predator)
+        yh, prey = self.number_of(stmt, stmt.prey)
+        if stmt.predator == stmt.prey:
+            self.fail(stmt, "a fish cannot eat itself")
+        try:
+            result = predator + prey
+        except TypeError:
+            self.fail(stmt, f"{stmt.predator} can't eat {stmt.prey}: they're different kinds of fish")
+        ph.fish[stmt.predator] = result
+        del yh.fish[stmt.prey]
+        self.eaten[stmt.prey] = stmt.predator
+        self.on_assign(stmt.predator, result)
+        self.on_eat(stmt.predator, stmt.prey)
+
+    def release(self, stmt):
+        h = self.env.lookup(stmt.name)
+        if not h:
+            self.fail(stmt, f'no fish named "{stmt.name}" to release')
+        target = self.env.root() if stmt.where == "ocean" else h.parent
+        if target is None:
+            self.fail(stmt, "this fish is already in the outermost habitat")
+        target.fish[stmt.name] = h.fish.pop(stmt.name)
+        self.on_release(stmt.name, stmt.where)
+        
     #experssion
     def evaluate(self, node):
         match node:
@@ -55,8 +168,10 @@ class Interpreter:
             case ast.Plankton():
                 return None
             case ast.Name():
-                if node.name in self.env:
-                    return self.env[node.name]
+                if self.env.lookup(node.name):
+                    return self.env.get(node.name)
+                if node.name in self.eaten:
+                    self.fail(node, f'"{node.name}" was weaten by {self.eaten[node.name]} and is gone') 
                 self.fail(node, f'no fish named "{node.name}" in this habitat')
             case ast.SchoolLiteral():
                 return [self.evaluate(i) for i in node.items]

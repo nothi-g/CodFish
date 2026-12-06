@@ -64,6 +64,41 @@ class ExprStmt(Node):
 class Program(Node):
     statements: list
 
+@dataclass
+class FishDecl(Node):
+    name: str
+    value: Node
+
+@dataclass
+class SchoolDecl(Node):
+    name: str
+    value: Node
+
+@dataclass
+class Assign(Node):
+    target: Node     #name/index
+    value: Node
+
+@dataclass
+class Grow(Node):
+    name: str
+    amount: Node | None
+    sign: int        #+1 grow, -1 shrink
+
+@dataclass
+class Eat(Node):
+    predator: str
+    prey: str
+
+@dataclass
+class Release(Node):
+    name: str
+    where: str          #river/ocean
+
+@dataclass
+class Pond(Node):
+    body: list
+
 def dump(n):
     """compact s-expression view of a tree, for tests"""
     if isinstance(n, list):

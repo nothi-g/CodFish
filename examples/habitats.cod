@@ -1,0 +1,20 @@
+~~ habitats and predation
+fish salmon = 5
+fish trout = 3
+salmon eats trout
+bubble salmon
+
+pond {
+  fish dory = 10
+  grow dory by 5
+  release dory into ocean
+}
+bubble dory
+
+grow salmon
+shrink salmon by 2
+bubble salmon
+
+school nemo = [1, 2, 3]
+nemo[0] = 99
+bubble nemo

@@ -37,6 +37,12 @@ class Parser:
             return self.advance()
         self.error(message)
 
+    def expect_one(self, *types_and_message):
+        *types, message = types_and_message
+        if self.check(*types):
+            return self.advance()
+        self.error(message)
+
     def skip_newlines(self):
         while self.match(T.NEWLINE):
             pass
@@ -49,19 +55,72 @@ class Parser:
         while not self.check(T.EOF):
             statements.append(self.statement())
             if not self.check(T.EOF):
-                self.expect(T.NEWLINE, "expect the end of the line here")
-                self.skip_newlines()
-            return ast.Program(first.line, first.col, statements)
+                self.expect(T.NEWLINE, "expected the end of the line here")
+            self.skip_newlines()
+        return ast.Program(first.line, first.col, statements)
+
+    def block(self):
+        self.expect(T.LBRACE, "expected '{' to open the habitat")
+        self.skip_newlines()
+        body=[]
+        while not self.check(T.RBRACE, T.EOF):
+            body.append(self.statement())
+            if not self.check(T.RBRACE):
+                self.expect(T.NEWLINE, "expected the end of line here")
+            self.skip_newlines()
+        self.expect(T.RBRACE, "this habitat is missing its closing '}'")
+        return body
 
     def statement(self):
         tok = self.peek()
+        line, col = tok.line, tok.col
+
         if self.match(T.BUBBLE):
             values = [self.expression()]
             while self.match(T.COMMA):
                 values.append(self.expression())
-            return ast.Bubble(tok.line, tok.col, values)
-        return ast.ExprStmt(tok.line, tok.col, self.expression())
+            return ast.Bubble(line, col, values)
 
+        if self.match(T.FISH):
+            name = self.expect(T.IDENT, "a fish needs a name").value
+            self.expect(T.EQ, "expected '=' after the fish's name")
+            return ast.FishDecl(line, col, name, self.expression())
+
+        if self.match(T.SCHOOL):
+            name = self.expect(T.IDENT, "a school needs a name").value
+            self.expect(T.EQ, "expected '=' after the school's name")
+            return ast.SchoolDecl(line, col, name, self.expression())
+
+        if self.check(T.GROW, T.SHRINK):
+            sign = 1 if self.advance().type == T.GROW else -1
+            name = self.expect(T.IDENT, "which fish should change size").value
+            amount = self.expression() if self.match(T.BY) else None
+            return ast.Grow(line, col, name, amount, sign)
+
+        if self.match(T.RELEASE):
+            name = self.expect(T.IDENT, "which fish are you releasing?").value
+            self.expect(T.INTO, "expected 'into' (release x into river)")
+            where = self.expect_one(T.RIVER, T.OCEAN, "release into 'river' or 'ocean'")
+            return ast.Release(line, col, name, where.value)
+
+        if self.match(T.POND):
+            return ast.Pond(line, col, self.block())
+
+        #IDENT eat IDENT (if im sure)
+        if self.check(T.IDENT) and self.tokens[self.pos + 1].type == T.EATS:
+            predator = self.advance().value
+            self.advance()    # eats
+            prey = self.expect(T.IDENT, "what is being eaten?").value
+            return ast.Eat(line, col, predator, prey)
+
+        #assignment
+        expr = self.expression()
+        if self.match(T.EQ):
+            if not isinstance(expr, (ast.Name, ast.Index)):
+                self.error("you can only asssign to a fish or a school slot", tok)
+            return ast.Assign(line, col, expr, self.expression())
+        return ast.ExprStmt(line, col, expr)
+    
     #expressions
     def expression(self):
         return self.or_expr()
