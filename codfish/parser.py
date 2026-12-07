@@ -106,6 +106,42 @@ class Parser:
         if self.match(T.POND):
             return ast.Pond(line, col, self.block())
 
+        if self.match(T.HUNGRY):
+            branches = []
+            cond = self.expression()
+            branches.append((cond, self.block()))
+            else_body = None
+            while self.check(T.FULL):
+                self.advance()
+                if self.match(T.HUNGRY):
+                    cond = self.expression()
+                    branches.append((cond, self.block()))
+                else:
+                    else_body = self.block()
+                    break
+            return ast.If(line, col, branches, else_body)
+
+        if self.match(T.TIDE):
+            count = self.expression()
+            self.expect(T.TIMES, "expected 'times' (tide 5 times { ... })")
+            return ast.Tide(line, col, count, self.block())
+
+        if self.match(T.CURRENT):
+            cond = self.expression()
+            return ast.Current(line, col, cond, self.block())
+
+        if self.match(T.SWIM):
+            var = self.expect(T.IDENT, "which fish is swimming?").value
+            self.expect(T.IN, "expected 'in' (swim f in school { ... })")
+            school = self.expression()
+            return ast.Swim(line, col, var, school, self.block())
+
+        if self.match(T.SURFACE):
+            return ast.Surface(line, col)
+
+        if self.match(T.DART):
+            return ast.Dart(line, col)
+
         #IDENT eat IDENT (if im sure)
         if self.check(T.IDENT) and self.tokens[self.pos + 1].type == T.EATS:
             predator = self.advance().value

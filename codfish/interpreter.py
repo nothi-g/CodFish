@@ -25,6 +25,14 @@ def show(v):
         return "[" + ", ".join(show(x) if not isinstance(x, str) else f'"{x}"' for x in v) + "]"
     return str(v)
 
+class SurfaceSignal(Exception):
+    pass
+
+class DartSignal(Exception):
+    pass
+
+MAX_STEPS = 1_000_000
+
 class Habitat:
     def __init__(self, parent=None, name="pond"):
         self.fish = {}
@@ -58,6 +66,7 @@ class Interpreter:
         self.on_assign = lambda name, value: None
         self.on_eat = lambda predator, prey: None
         self.on_release = lambda name, where: None
+        self.steps = 0
 
     def fail(self, node, message):
         raise CodfishRuntimeError(message, node.line, node.col)
@@ -100,6 +109,58 @@ class Interpreter:
                         self.execute(s)
                 finally:
                     self.env = outer
+            case ast.If():
+                for cond, body in stmt.branches:
+                    if truthy(self.evaluate(cond)):
+                        self.run_block(body)
+                        break
+                else:
+                    if stmt.else_body is not None:
+                        self.run_block(stmt.else_body)
+            case ast.Tide():
+                n = self.evaluate(stmt.count)
+                if not is_number(n) or int(n) != n or n < 0:
+                    self.fail(stmt, "a tide needs a whole number of times")
+                for _ in range(int(n)):
+                    self.tick(stmt)
+                    try:
+                        self.run_block(stmt.body)
+                    except SurfaceSignal:
+                        break
+                    except DartSignal:
+                        continue
+            case ast.Current():
+                while truthy(self.evaluate(stmt.cond)):
+                    self.tick(stmt)
+                    try:
+                        self.run_block(stmt.body)
+                    except SurfaceSignal:
+                        break
+                    except DartSignal:
+                        continue
+            case ast.Swim():
+                school = self.evaluate(stmt.school)
+                if not isinstance(school, (list, str)):
+                    self.fail(stmt, "you can only swim through a school or a string")
+                for item in list(school):
+                    self.tick(stmt)
+                    outer = self.env
+                    self.env = Habitat(outer)
+                    self.env.fish[stmt.var] = item
+                    self.on_assign(stmt.var, item)
+                    try:
+                        for s in stmt.body:
+                            self.execute(s)
+                    except SurfaceSignal:
+                        break
+                    except DartSignal:
+                        continue
+                    finally:
+                        self.env = outer
+            case ast.Surface():
+                raise SurfaceSignal()
+            case ast.Dart():
+                raise DartSignal()            
             case _:
                 self.fail(stmt, f"I don't know how to swim through {type(stmt).__name__} yet")
 
@@ -149,6 +210,20 @@ class Interpreter:
         self.eaten[stmt.prey] = stmt.predator
         self.on_assign(stmt.predator, result)
         self.on_eat(stmt.predator, stmt.prey)
+
+    def tick(self, node):
+        self.steps += 1
+        if self.steps > MAX_STEPS:
+            self.fail(node, "the tide never went out: step limit reached")
+
+    def run_block(self, body):
+        outer = self.env
+        self.env = Habitat(outer)
+        try:
+            for s in body:
+                self.execute(s)
+        finally:
+            self.env = outer
 
     def release(self, stmt):
         h = self.env.lookup(stmt.name)

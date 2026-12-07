@@ -99,6 +99,35 @@ class Release(Node):
 class Pond(Node):
     body: list
 
+@dataclass
+class If(Node):
+    branches: list
+    else_body: list | None
+
+@dataclass
+class Tide(Node):
+    count: None
+    body: list
+
+@dataclass
+class Current(Node):
+    cond: Node
+    body: list
+
+@dataclass
+class Swim(Node):
+    var: str
+    school: Node
+    body: list
+
+@dataclass
+class Surface(Node):
+    pass          #break
+
+@dataclass
+class Dart(Node):
+    pass          #continue
+
 def dump(n):
     """compact s-expression view of a tree, for tests"""
     if isinstance(n, list):

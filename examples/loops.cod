@@ -1,0 +1,25 @@
+~~ control flow
+fish i = 1
+current i <= 5 {
+  hungry i % 2 == 0 {
+    bubble i, "is even"
+  } full {
+    bubble i, "is odd"
+  }
+  grow i
+}
+
+tide 3 times {
+  bubble "splash"
+}
+
+school catch = [10, 20, 30, 40]
+swim f in catch {
+  hungry f == 20 {
+    dart
+  }
+  hungry f == 40 {
+    surface
+  }
+  bubble f
+}
