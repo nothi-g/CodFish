@@ -142,6 +142,23 @@ class Parser:
         if self.match(T.DART):
             return ast.Dart(line, col)
 
+        if self.match(T.ROUTE):
+            name = self.expect(T.IDENT, "a route needs a name").value
+            self.expect(T.LPAREN, "expected '()' after the route's name")
+            params = []
+            if not self.check(T.RPAREN):
+                params.append(self.expect(T.IDENT, "expected a parameter name").value)
+                while self.match(T.COMMA):
+                    params.append(self.expect(T.IDENT, "expected a parameter name").value)
+            self.expect(T.RPAREN, "expected ')' after the parameters")
+            return ast.RouteDecl(line, col, name, params, self.block())
+
+        if self.match(T.SPAWN):
+            value = None
+            if not self.check(T.NEWLINE, T.RBRACE, T.EOF):
+                value = self.expression()
+            return ast.Spawn(line, col, value)
+
         #IDENT eat IDENT (if im sure)
         if self.check(T.IDENT) and self.tokens[self.pos + 1].type == T.EATS:
             predator = self.advance().value

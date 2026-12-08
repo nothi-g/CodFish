@@ -126,7 +126,17 @@ class Surface(Node):
 
 @dataclass
 class Dart(Node):
-    pass          #continue
+    pass         #continue
+
+@dataclass
+class RouteDecl(Node):
+    name: str
+    params: list
+    body: list
+
+@dataclass
+class Spawn(Node):
+    value: Node | None
 
 def dump(n):
     """compact s-expression view of a tree, for tests"""

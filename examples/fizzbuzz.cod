@@ -1,0 +1,28 @@
+route fizz(n) {
+  hungry n % 15 == 0 {
+    spawn "FizzBuzz"
+  } full hungry n % 3 == 0 {
+    spawn "Fizz"
+  } full hungry n % 5 == 0 {
+    spawn "Buzz"
+  }
+  spawn n
+}
+
+fish i = 1
+current i <= 15 {
+  bubble fizz(i)
+  grow i
+}
+
+route make_counter() {
+  fish count = 0
+  route step() {
+    grow count
+    spawn count
+  }
+  spawn step
+}
+
+fish c = make_counter()
+bubble c(), c(), c()

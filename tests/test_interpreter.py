@@ -79,3 +79,23 @@ def test_swim_with_dart():
 def test_infinite_loop_guard():
     with pytest.raises(CodfishRuntimeError):
         out("current alive {\n}")
+
+def test_route_call():
+    assert out("route add(a, b) {\n spawn a + b\n}\nbubble add(2,3)") == ["5"]
+
+def test_route_without_spawn_is_plankton():
+    assert out("route f() {\n fish x = 1\n}\nbubble f()") == ["plankton"]
+
+def test_recursion():
+    src = "route fact(n) {\n hungry n <= 1 {\n spawn 1\n }\n spawn n * fact(n - 1)\n}\nbubble fact(5)"
+    assert out(src) == ["120"]
+
+def test_closure():
+    src = ("route mk() {\n fish c = 0\n route step() {\n grow c\n spawn c\n }\n spawn step\n}\n"
+           "fish f = mk()\nbubble f(), f()")
+    assert out(src) == ["1 2"]
+
+def test_wrong_arg_count():
+    with pytest.raises(CodfishRuntimeError):
+        out("route f(a) {\n spawn a\n}\nbubble f(1, 2)")
+        

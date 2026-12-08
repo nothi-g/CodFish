@@ -23,6 +23,8 @@ def show(v):
         return "plankton"
     if isinstance(v, list):
         return "[" + ", ".join(show(x) if not isinstance(x, str) else f'"{x}"' for x in v) + "]"
+    if isinstance(v, Route):
+        return f"<route {v.name}>"
     return str(v)
 
 class SurfaceSignal(Exception):
@@ -32,6 +34,17 @@ class DartSignal(Exception):
     pass
 
 MAX_STEPS = 1_000_000
+
+class SpawnSignal(Exception):
+    def __init__(self, value):
+        self.value = value
+
+class Route:
+    def __init__(self, name, params, body, closure):
+        self.name = name
+        self.params = params
+        self.body = body
+        self.closure = closure      #habitat where it was declared
 
 class Habitat:
     def __init__(self, parent=None, name="pond"):
@@ -160,9 +173,35 @@ class Interpreter:
             case ast.Surface():
                 raise SurfaceSignal()
             case ast.Dart():
-                raise DartSignal()            
+                raise DartSignal()
+            case ast.RouteDecl():
+                self.env.fish[stmt.name] = Route(stmt.name, stmt.params, stmt.body, self.env)
+            case ast.Spawn():
+                value = None if stmt.value is None else self.evaluate(stmt.value)
+                raise SpawnSignal(value)            
             case _:
                 self.fail(stmt, f"I don't know how to swim through {type(stmt).__name__} yet")
+
+    def call(self, node):
+        callee = self.evaluate(node.callee)
+        args = [self.evaluate(a) for a in node.args]
+        if not isinstance(callee, Route):
+            self.fail(node, "that isnt a route, so it can't be called")
+        if len(args) != len(callee.params):
+            self.fail(node, f'route "{callee.name}" expected {len(callee.params)} fish, got {len(args)}')
+        outer = self.env
+        self.env = Habitat(callee.closure)
+        for p, a in zip(callee.params, args):
+            self.env.fish[p] = a
+        self.tick(node)
+        try:
+            for s in callee.body:
+                self.execute(s)
+        except SpawnSignal as sig:
+            return sig.value
+        finally:
+            self.env = outer
+        return None
 
     def number_of(self, node, name):
         h = self.env.lookup(name)
@@ -257,7 +296,7 @@ class Interpreter:
             case ast.Index():
                 return self.index(node)
             case ast.Call():
-                self.fail(node, "routes aren't built yet")
+                return self.call(node)
             case _:
                 self.fail(node, f"can't evaluate {type(node).__name__}")
 
