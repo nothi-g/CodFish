@@ -1,5 +1,6 @@
 from . import ast_nodes as ast
 from .errors import CodfishRuntimeError
+import random
 
 def is_number(v):
     return isinstance (v, (int, float)) and not isinstance(v, bool)
@@ -25,6 +26,10 @@ def show(v):
         return "[" + ", ".join(show(x) if not isinstance(x, str) else f'"{x}"' for x in v) + "]"
     if isinstance(v, Route):
         return f"<route {v.name}>"
+    if isinstance(v, Builtin):
+        return f"<built-in {v.name}"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
     return str(v)
 
 class SurfaceSignal(Exception):
@@ -45,6 +50,12 @@ class Route:
         self.params = params
         self.body = body
         self.closure = closure      #habitat where it was declared
+
+class Builtin:
+    def __init__(self, name, fn, arity):
+        self.name = name
+        self.fn = fn
+        self.arity = arity   #none means number of arguments (trust any amount)
 
 class Habitat:
     def __init__(self, parent=None, name="pond"):
@@ -80,6 +91,52 @@ class Interpreter:
         self.on_eat = lambda predator, prey: None
         self.on_release = lambda name, where: None
         self.steps = 0
+        self.install_builtins()
+
+    def install_builtins(self):
+        def depth(x):
+            if not isinstance(x, (list, str)):
+                raise CodfishRuntimeError("depth needs a school or a string")
+            return len(x)
+
+        def catch(s, v):
+            if not isinstance(s, list):
+                raise CodfishRuntimeError("you can only catch into a school")
+            s.append(v)
+            return None
+
+        def release_one(s):
+            if not isinstance(s, list) or not s:
+                raise CodfishRuntimeError("there is no fish left to release")
+            return s.pop()
+
+        def sonar(prompt=""):
+            return input(prompt)
+
+        def roll(a, b):
+            return random.randint(int(a), int(b))
+
+        def size(x):
+            try:
+                n = float(x)
+            except (TypeError, ValueError):
+                raise CodfishRuntimeError(f"can't turn {show(x)} into a size")
+            return int(n) if n.is_integer() else n
+
+        def label(x):
+            return show(x) if not isinstance(x, str) else x
+
+        def ripple(n):
+            return round(n)
+
+        table = {
+            "depth": (depth, 1), "catch": (catch, 2),
+            "release_one": (release_one, 1), "sonar": (sonar, None),
+            "roll": (roll, 2), "size": (size, 1),
+            "label": (label, 1), "ripple": (ripple, 1),
+        }
+        for name, (fn, arity) in table.items():
+            self.ocean.fish[name] = Builtin(name, fn, arity)
 
     def fail(self, node, message):
         raise CodfishRuntimeError(message, node.line, node.col)
@@ -185,6 +242,13 @@ class Interpreter:
     def call(self, node):
         callee = self.evaluate(node.callee)
         args = [self.evaluate(a) for a in node.args]
+        if isinstance(callee, Builtin):
+            if callee.arity is not None and len(args) != callee.arity:
+                self.fail(node, f'"{callee.name}" expected {callee.arity} fish, got {len(args)}')
+            try:
+                return callee.fn(*args)
+            except CodfishRuntimeError as e:
+                self.fail(node, e.message)
         if not isinstance(callee, Route):
             self.fail(node, "that isnt a route, so it can't be called")
         if len(args) != len(callee.params):

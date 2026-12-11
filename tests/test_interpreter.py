@@ -98,4 +98,21 @@ def test_closure():
 def test_wrong_arg_count():
     with pytest.raises(CodfishRuntimeError):
         out("route f(a) {\n spawn a\n}\nbubble f(1, 2)")
+
+def test_depth_and_catch():
+    assert out("school s = [1]\ncatch(s, 2)\nbubble depth(s)") == ["2"]
+
+def test_label_and_size():
+    assert out('bubble label(5) + "x", size("4") + 1') == ["5x 5"]
+
+def test_roll_in_range():
+    assert out("fish r = roll(3, 3)\nbubble r") == ["3"]
+
+def test_builtin_arity():
+    with pytest.raises(CodfishRuntimeError):
+        out("bubble depth(1, 2)")
+
+def test_realease_one_empty():
+    with pytest.raises(CodfishRuntimeError):
+        out("school s = []\nbubble release_one(s)")
         

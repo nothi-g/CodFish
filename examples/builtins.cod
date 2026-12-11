@@ -1,0 +1,8 @@
+school pond_life = [1, 2, 3]
+catch(pond_life, 4)
+bubble depth(pond_life), pond_life
+bubble label(42) + "!"
+bubble size("3.5") * 2
+bubble ripple(2.6)
+fish r = roll(1, 6)
+bubble r >= 1 and r <= 6
