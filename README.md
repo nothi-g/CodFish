@@ -8,9 +8,9 @@ Nothing much required, Just the exe.
 
 ## Run a program
 
-```
+
 you can just install the newest version which is just an exe that is made to connect to your browser and then you can try the code there.
-```
+
 
 
 | Key    | Action |
