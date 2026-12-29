@@ -3,8 +3,11 @@ import sys
 from .errors import CodfishError
 from .lexer import tokenize
 
-
 def main():
+    if len(sys.argv) >= 2 and sys.argv[1] == "tank":
+        from .tui.app import main as tank_main
+        tank_main()
+        return
     if len(sys.argv) < 3:
         print("usage: codfish <tokens|run> <file.cod>")
         return

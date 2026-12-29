@@ -7,7 +7,7 @@ name = "codfish"
 version = "0.1.0"
 description = "A fish-themed programming language"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["textual>=0.80"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
@@ -16,4 +16,4 @@ dev = ["pytest"]
 codfish = "codfish.__main__:main"
 
 [tool.setuptools]
-packages = ["codfish"]
+packages = ["codfish", "codfish.tui"]

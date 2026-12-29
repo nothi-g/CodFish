@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodFish Aquarium</title>
+<style>
+:root{--deep:#06263a;--water:#0b4560;--glass:rgba(4,30,46,.78);--foam:#e8fbf7;--kelp:#7fd6a8;--coral:#ff7a6b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(var(--water),var(--deep) 70%);color:var(--foam);font:15px/1.5 ui-monospace,"Cascadia Code",Menlo,Consolas,monospace}
+#sea{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.betta{position:absolute;left:0;top:0;margin:0;font:bold 14px/1.05 ui-monospace,Menlo,Consolas,monospace;white-space:pre;background-clip:text;-webkit-background-clip:text;color:transparent;will-change:transform}
+.tag{position:absolute;left:0;top:100%;color:var(--foam);font-size:12px;white-space:nowrap}
+main{position:relative;max-width:1100px;margin:auto;padding:24px;display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+header{grid-column:1/-1}
+h1{margin:0;font-size:28px}
+header p{margin:0;color:var(--kelp)}
+section{background:var(--glass);border:1px solid #2b7a8c;border-radius:14px;padding:12px;min-width:0}
+textarea{width:100%;background:transparent;color:var(--foam);border:0;resize:vertical;font:inherit;tab-size:2}
+.bar{display:flex;gap:6px;margin-bottom:8px}
+#name{flex:1;min-width:0;background:transparent;color:var(--foam);border:0;border-bottom:1px solid #2b7a8c;font:inherit}
+#editor{display:flex;height:46vh;margin-bottom:8px}
+#nums{margin:0;padding:0 10px 30px 0;overflow:hidden;text-align:right;color:#5f93a5}
+#nums .bad{color:#2b0904;background:var(--coral)}
+#pad{position:relative;flex:1;min-width:0}
+#hl,#code{position:absolute;inset:0;margin:0;padding:0 0 30px;font:inherit;line-height:1.5;white-space:pre;tab-size:2}
+#hl{overflow:hidden;pointer-events:none}
+#code{color:transparent;caret-color:var(--foam);overflow:auto;resize:none}
+#nums,#hl{font:inherit}
+.k{color:#ff9ecd;font-weight:bold}.s{color:#ffd166}.n{color:#80ffdb}.c{color:#6f9fb0;font-style:italic}.f{color:#4cc9f0}
+#stdin{height:3.2em;border-top:1px dashed #2b7a8c;padding-top:6px}
+button,select{font:inherit;padding:7px 14px;border-radius:99px;border:1px solid var(--kelp);background:var(--deep);color:var(--foam);cursor:pointer}
+#go{background:var(--coral);border-color:var(--coral);color:#2b0904;font-weight:bold}
+:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+#out{height:calc(46vh + 5em);overflow:auto;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.err{color:var(--coral)}
+@media(max-width:760px){main{grid-template-columns:1fr;padding:12px}#out{height:30vh}}
+</style>
+</head>
+<body>
+<div id="sea" aria-hidden="true"></div>
+<main>
+<header><h1>&gt;&lt;(((º&gt; CodFish Aquarium</h1><p>Every variable you declare hatches a betta.</p></header>
+<section>
+<div class="bar">
+<button id="new">New</button><button id="open">Open</button><button id="save">Save</button>
+<input id="file" type="file" accept=".cod,.txt" hidden>
+<input id="name" value="main.cod" aria-label="File name">
+</div>
+<div id="editor">
+<pre id="nums" aria-hidden="true"></pre>
+<div id="pad"><pre id="hl" aria-hidden="true"></pre>
+<textarea id="code" spellcheck="false" wrap="off" autocapitalize="off" autocomplete="off" aria-label="CodFish code. Press Escape, then Tab, to leave the editor">~~ hatch some fish
+fish salmon = 5
+fish trout = 3
+bubble "hello, sea!"
+salmon eats trout
+bubble "salmon is now", salmon
+
+fish guppy = 1
+tide 4 times {
+  grow guppy by 2
+}
+bubble guppy
+</textarea></div>
+</div>
+<textarea id="stdin" aria-label="Input for sonar()" placeholder="Input for sonar(), one answer per line"></textarea>
+<button id="go">Run code</button>
+<select id="ex" aria-label="Load an example">
+<option value="">Load an example</option>
+<option value='route fact(n) {&#10;  hungry n <= 1 {&#10;    spawn 1&#10;  }&#10;  spawn n * fact(n - 1)&#10;}&#10;fish big = fact(5)&#10;bubble big'>Recursion</option>
+<option value='school reef = [10, 20, 30]&#10;swim f in reef {&#10;  bubble f&#10;}&#10;catch(reef, 40)&#10;bubble reef'>Schools</option>
+<option value='fish name = sonar("Who goes there? ")&#10;bubble "hello,", name'>Ask with sonar</option>
+</select>
+</section>
+<section><pre id="out" role="log">Press Run code. Output bubbles up here.</pre></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), sea=$("sea");
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+// two tail frames, facing right
+const FRAMES=[
+`\`.    __
+ \\ \`./  \`-._
+  )  )  (  o>
+ / .'\\__.-'
+/.'   \\\\\\`,
+` .    __
+ (\`../  \`-._
+  )  )  (  o>
+ (_.'\\__.-'
+      ///`];
+const SWAP={"(":")",")":"(","<":">",">":"<","/":"\\","\\":"/","\`":"'","'":"\`"};
+const mirror=a=>{const l=a.split("\n"),w=Math.max(...l.map(s=>s.length));
+  return l.map(s=>[...s.padEnd(w)].reverse().map(c=>SWAP[c]||c).join("")).join("\n")};
+const LEFT=FRAMES.map(mirror);
+const COLORS=[["#ff4d6d","#b5179e"],["#4cc9f0","#4361ee"],["#ffd166","#ff7a00"],["#80ffdb","#2ec4b6"],["#c77dff","#ff9ecd"],["#ff6b35","#e71d36"]];
+let all=[], named=new Map(), hatched=0, run=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+
+function hatch(name){
+  const el=document.createElement("pre"), body=document.createElement("span"), tag=document.createElement("span");
+  const [a,b]=COLORS[hatched++%COLORS.length];
+  el.className="betta"; el.style.backgroundImage=`linear-gradient(100deg,${a},${b})`;
+  tag.className="tag"; el.append(body,tag); sea.append(el);
+  const f={el,body,tag,x:rand(0,innerWidth-130),y:rand(0,innerHeight-100),vx:rand(.3,.9)*(Math.random()<.5?-1:1),p:rand(0,6),size:1,prey:null};
+  if(name){tag.style.color=a; named.set(name,f)}
+  all.push(f); return f;
+}
+function remove(f){f.el.remove(); all=all.filter(x=>x!==f)}
+function label(name,value){
+  const f=named.get(name)||hatch(name);
+  f.tag.textContent=`${name} = ${value.length>24?value.slice(0,23)+"…":value}`;
+}
+function clearNamed(){named.forEach(remove); named.clear(); all.filter(f=>f.tag.textContent).forEach(remove)}
+
+function draw(t){
+  for(const f of [...all]){
+    if(f.prey){ // chase the eaten fish
+      const dx=f.prey.x-f.x, dy=f.prey.y-f.y; f.x+=dx*.06; f.y+=dy*.06; f.vx=dx<0?-.6:.6;
+      if(Math.hypot(dx,dy)<30){remove(f.prey); f.prey=null; f.size=Math.min(f.size+.2,1.6)}
+    }else{
+      f.x+=f.vx; f.y+=Math.sin(t/900+f.p)*.3;
+      if(f.x<-20)f.vx=Math.abs(f.vx);
+      if(f.x>innerWidth-130)f.vx=-Math.abs(f.vx);
+      f.y=Math.max(0,Math.min(innerHeight-100,f.y));
+    }
+    const art=(f.vx>0?FRAMES:LEFT)[Math.floor(t/350+f.p)%2];
+    if(f.body.textContent!==art)f.body.textContent=art;
+    f.el.style.transform=`translate(${f.x}px,${f.y}px) scale(${f.size})`;
+  }
+  if(!calm)requestAnimationFrame(draw);
+}
+function say(text,cls){
+  const d=document.createElement("div"); d.textContent=text; if(cls)d.className=cls;
+  $("out").append(d); $("out").scrollTop=$("out").scrollHeight;
+}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function go(){
+  const mine=++run; clearNamed(); $("out").textContent="";
+  let res;
+  try{
+    const r=await fetch("/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:$("code").value,stdin:$("stdin").value})});
+    if(!r.ok)throw 0; res=await r.json();
+  }catch{return say("Can't reach the aquarium. Is python -m codfish.ui still running?","err")}
+  if(mine!==run)return;
+  const step=res.events.length>60||calm?0:350;
+  for(const [kind,a,b] of res.events){
+    if(mine!==run)return;
+    if(kind==="print")say(a);
+    else if(kind==="fish")label(a,b);
+    else if(kind==="eat"){
+      const hunter=named.get(a), prey=named.get(b);
+      if(hunter&&prey){named.delete(b); prey.tag.textContent=b+" (eaten)"; if(calm)remove(prey); else hunter.prey=prey}
+    }else if(kind==="release"){const f=named.get(a); if(f)f.y=30; say(`${a} was released into the ${b}`)}
+    if(step)await wait(step);
+  }
+  for(const [n,v] of Object.entries(res.tank))label(n,v);
+  if(res.error){say(res.error,"err"); const m=res.error.match(/line (\d+)/); if(m){bad=+m[1]; paint()}}
+  if(calm)draw(0);
+}
+const code=$("code"), hl=$("hl"), nums=$("nums");
+const KW="fish school route pond river ocean hungry full tide times current swim in surface dart bubble spawn eats eat release into grow shrink by alive dead plankton and or not".split(" ");
+const BUILT="depth catch release_one sonar roll size label ripple".split(" ");
+const TOKEN=/(~~~[\s\S]*?(?:~~~|$)|~~.*)|("(?:\\.|[^"\\\n])*"?)|\b(\d+(?:\.\d+)?)\b|\b([A-Za-z_]\w*)\b/g;
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;");
+let bad=0;
+function paint(){
+  const src=code.value;
+  let out="", last=0;
+  for(const m of src.matchAll(TOKEN)){
+    const cls=m[1]?"c":m[2]?"s":m[3]?"n":KW.includes(m[4])?"k":BUILT.includes(m[4])?"f":"";
+    out+=esc(src.slice(last,m.index))+(cls?`<span class="${cls}">${esc(m[0])}</span>`:esc(m[0]));
+    last=m.index+m[0].length;
+  }
+  hl.innerHTML=out+esc(src.slice(last))+"\n";
+  nums.innerHTML=src.split("\n").map((_,i)=>i+1===bad?`<span class="bad">${i+1}</span>`:i+1).join("\n");
+  sync();
+}
+function sync(){hl.scrollTop=nums.scrollTop=code.scrollTop; hl.scrollLeft=code.scrollLeft}
+function keep(){try{localStorage.setItem("codfish",JSON.stringify([$("name").value,code.value]))}catch{}}
+function changed(){bad=0; paint(); keep()}
+function load(text,name){code.value=text.replace(/\r\n/g,"\n"); if(name)$("name").value=name; changed()}
+const type=t=>document.execCommand("insertText",false,t); // keeps undo working
+let leaving=false;
+code.oninput=changed;
+code.onscroll=sync;
+$("name").oninput=keep;
+code.onkeydown=e=>{
+  const s=code.selectionStart, t=code.selectionEnd, v=code.value;
+  const line=v.slice(v.lastIndexOf("\n",s-1)+1,s);
+  if(e.key==="Escape"){leaving=true; return}
+  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault(); go()}
+  else if(e.key==="Tab"&&!leaving&&!e.shiftKey){e.preventDefault(); type("  ")}
+  else if(e.key==="Enter"&&!e.isComposing){
+    e.preventDefault();
+    const pad=line.match(/^ */)[0], open=line.trimEnd().endsWith("{");
+    type("\n"+pad+(open?"  ":""));
+    if(open&&v[t]==="}"){const at=code.selectionStart; type("\n"+pad); code.selectionStart=code.selectionEnd=at}
+  }else if(e.key==="{"&&s===t&&(!v[s]||v[s]==="\n")){e.preventDefault(); type("{}"); code.selectionStart=code.selectionEnd=s+1}
+  else if(e.key==="}"&&s===t&&v[s]==="}"){e.preventDefault(); code.selectionStart=code.selectionEnd=s+1}
+  else if(e.key==="}"&&/^ {2,}$/.test(line)){e.preventDefault(); code.selectionStart=s-2; type("}")}
+  leaving=false;
+};
+addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault(); save()}});
+function save(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([code.value],{type:"text/plain"}));
+  a.download=$("name").value.trim()||"main.cod"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+$("save").onclick=save;
+$("open").onclick=()=>$("file").click();
+$("file").onchange=async e=>{const f=e.target.files[0]; if(f)load(await f.text(),f.name); e.target.value=""};
+$("new").onclick=()=>{code.focus(); code.select(); type("~~ new file\n"); $("name").value="main.cod"; keep()};
+try{const [n,c]=JSON.parse(localStorage.getItem("codfish")); $("name").value=n; code.value=c}catch{}
+paint();
+$("go").onclick=go;
+$("ex").onchange=e=>{if(e.target.value){code.focus(); code.select(); type(e.target.value)} e.target.value=""};
+for(let i=0;i<(innerWidth<760?3:6);i++)hatch();
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
