@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="CodFish logo" width="450">
+  <img src="assets/banner.png" alt="CodFish logo" width="100%">
 </p>
 
 <h1 align="center">CodFish 🐟</h1>
