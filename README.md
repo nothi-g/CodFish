@@ -1,6 +1,12 @@
-# CodFish 🐟
+<p align="center">
+  <img src="assets/logo.png" alt="CodFish logo" width="160">
+</p>
 
-A small fish-themed programming language written in Python, with a terminal editor where ASCII betta fish swim as your code runs.
+<h1 align="center">CodFish 🐟</h1>
+
+<p align="center">
+  A small fish-themed programming language written in Python, with a web editor where ASCII betta fish swim as your code runs.
+</p>
 
 ## Setup
 
