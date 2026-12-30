@@ -2,7 +2,7 @@
   <img src="assets/banner.png" alt="CodFish logo" width="100%">
 </p>
 
-<h1 align="center">CodFish 🐟</h1>
+<h1 align="center">CodFish</h1>
 
 <p align="center">
   A small fish-themed programming language written in Python, with a web editor where ASCII betta fish swim as your code runs.
@@ -89,6 +89,10 @@ Numbers, strings, `alive` (true), `dead` (false), `plankton` (nothing) and schoo
 
 Everyone is welcome to contribute into making this the best programming language on earth.
 Trust we will make it the best together.
+
+## Credits
+
+The atworks you see int the banner and the icon of the exe where done by my frend "DuskyDust". All thanks to him I can successfuly have a good icon for it..
 
 ## License
 
